@@ -1,7 +1,7 @@
 #########################################
 # Build stage
 #########################################
-FROM golang:1.24 AS builder
+FROM docker.io/library/golang:1.27 AS builder
 
 # Repository location
 ARG REPOSITORY=github.com/ncarlier
@@ -21,7 +21,7 @@ RUN make
 #########################################
 # Distribution stage
 #########################################
-FROM alpine:latest AS slim
+FROM docker.io/library/alpine:3.24.3 AS slim
 
 # Repository location
 ARG REPOSITORY=github.com/ncarlier
@@ -57,7 +57,7 @@ CMD [ "webhookd" ]
 #########################################
 # Distribution stage with some tooling
 #########################################
-FROM alpinelinux/docker-cli:latest AS distrib
+FROM docker.io/library/alpine:3.24.3 AS distrib
 
 # Repository location
 ARG REPOSITORY=github.com/ncarlier
@@ -77,7 +77,7 @@ RUN adduser \
     "$USER"
 
 # Install deps
-RUN apk add --no-cache bash gcompat git openssl openssh-client curl jq docker-cli-compose aha
+RUN apk add --no-cache bash gcompat git openssl openssh-client curl jq docker-cli docker-cli-compose aha
 
 # Install binary and entrypoint
 COPY --from=builder /go/src/$REPOSITORY/$ARTIFACT/release/$ARTIFACT /usr/local/bin/$ARTIFACT
