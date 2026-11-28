@@ -1,5 +1,12 @@
 # webhookd: A Simple Webhook Server
 
+> **This fork** ([ioandev/webhookd](https://github.com/ioandev/webhookd), used by
+> [anvil](https://github.com/ioandev/anvil)) adds one commit on top of upstream: the request log never holds a
+> secret (the values of the query parameters `code`, `token` and `password` are logged as `ok`, `wrong` or `set`,
+> compared with `STATUS_CODE`, `WEBHOOK_TOKEN` and `SERVICE_PASSWORD` in the environment), and the client address
+> comes from `CF-Connecting-IP` when present (Cloudflare sets it; a client can't forge it). Everything else is
+> [ncarlier/webhookd](https://github.com/ncarlier/webhookd).
+
 [![Build Status](https://github.com/ncarlier/webhookd/actions/workflows/build.yml/badge.svg)](https://github.com/ncarlier/webhookd/actions/workflows/build.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/ncarlier/webhookd)](https://goreportcard.com/report/github.com/ncarlier/webhookd)
 [![Docker pulls](https://img.shields.io/docker/pulls/ncarlier/webhookd.svg)](https://hub.docker.com/r/ncarlier/webhookd/)

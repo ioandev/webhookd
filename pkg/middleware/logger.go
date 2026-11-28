@@ -1,9 +1,13 @@
 package middleware
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -29,7 +33,8 @@ func Logger(next http.Handler) http.Handler {
 			logger.LogIf(
 				logger.RequestOutputEnabled,
 				slog.LevelInfo+1,
-				fmt.Sprintf("%s %s %s", r.Method, r.URL, r.Proto),
+				// The path with secrets redacted (a status code or token in the query must never reach the log)
+				fmt.Sprintf("%s %s %s", r.Method, redactedURL(r), r.Proto),
 				"ip", getRequestIP(r),
 				"time", start.Format("02/Jan/2006:15:04:05 -0700"),
 				"duration", time.Since(start).Milliseconds(),
@@ -44,7 +49,43 @@ func Logger(next http.Handler) http.Handler {
 	})
 }
 
+// Query parameters whose values are secrets. Their value is logged only as "ok" (equal to the expected value from
+// the environment), "wrong" or "set" (no expected value known), so attempts to guess them still show in the log.
+var secretParams = map[string]string{"code": "STATUS_CODE", "token": "WEBHOOK_TOKEN", "password": "SERVICE_PASSWORD"}
+
+func redactedURL(r *http.Request) string {
+	q := r.URL.Query()
+	if len(q) == 0 {
+		return r.URL.Path
+	}
+	parts := make([]string, 0, len(q))
+	for k, vs := range q {
+		v := strings.Join(vs, ",")
+		if envName, secret := secretParams[strings.ToLower(k)]; secret {
+			want := os.Getenv(envName)
+			switch {
+			case want == "":
+				v = "set"
+			case subtle.ConstantTimeCompare([]byte(v), []byte(want)) == 1:
+				v = "ok"
+			default:
+				v = "wrong"
+			}
+		} else if len(v) > 64 {
+			v = v[:64] + "…"
+		}
+		parts = append(parts, url.QueryEscape(k)+"="+url.QueryEscape(v))
+	}
+	sort.Strings(parts)
+	return r.URL.Path + "?" + strings.Join(parts, "&")
+}
+
+// The visitor's address. Behind Cloudflare, CF-Connecting-IP is set by Cloudflare and can't be forged by the client
+// (the left-most X-Forwarded-For entry can). Falls back to X-Forwarded-For, then the socket address.
 func getRequestIP(r *http.Request) string {
+	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
+		return cf
+	}
 	ip := r.Header.Get("X-Forwarded-For")
 	if ip == "" {
 		ip = r.RemoteAddr
